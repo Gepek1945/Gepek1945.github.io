@@ -1,0 +1,18 @@
+{
+  "name": "Super Ronin Adventure",
+  "short_name": "Ronin",
+  "description": "Mobilna platformówka Super Ronin Adventure",
+  "start_url": "./ronin-mobile.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#090b13",
+  "theme_color": "#11172b",
+  "icons": [
+    {
+      "src": "./ronin-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

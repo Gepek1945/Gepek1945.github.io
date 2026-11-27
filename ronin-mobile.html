@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,height=device-height,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#11172b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="ronin-manifest.webmanifest">
+  <title>Super Ronin Adventure - Mobile</title>
+  <style>
+    :root{color-scheme:dark}*{box-sizing:border-box}
+    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090b13;touch-action:none;font-family:system-ui,-apple-system,sans-serif}
+    #game{position:fixed;inset:0;width:100%;height:100%;display:block}
+    #controls{position:fixed;inset:0;pointer-events:none;z-index:3}
+    .pad{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));display:flex;gap:10px}
+    .right{left:auto;right:calc(18px + env(safe-area-inset-right));align-items:flex-end}
+    .control{pointer-events:auto;width:68px;height:68px;border:2px solid rgba(255,255,255,.25);border-radius:50%;background:rgba(17,23,43,.72);color:#fff;font-size:26px;font-weight:900;backdrop-filter:blur(6px);display:grid;place-items:center;user-select:none;-webkit-user-select:none}
+    .control:active,.control.active{background:rgba(227,38,54,.9);transform:scale(.94)}
+    .attack{width:78px;height:78px;background:rgba(227,38,54,.72)}
+    #install{display:none;position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));z-index:4;border:1px solid #63404a;border-radius:10px;background:#151b30;color:#fff;padding:10px 14px;font-weight:800}
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <button id="install" type="button">ZAINSTALUJ</button>
+  <div id="controls">
+    <div class="pad">
+      <button class="control" data-key="left" aria-label="W lewo">◀</button>
+      <button class="control" data-key="right" aria-label="W prawo">▶</button>
+    </div>
+    <div class="pad right">
+      <button class="control" data-key="jump" aria-label="Skok">▲</button>
+      <button class="control attack" data-key="attack" aria-label="Atak">⚔</button>
+    </div>
+  </div>
+  <script>
+  (() => {
+    const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+    const W=1000,H=620,GROUND=520,WORLD=3000;
+    let scale=1,offsetX=0,offsetY=0;
+    const keys={left:false,right:false,jump:false,attack:false};
+    let mode='menu',stage=0,lives=3,coinsCollected=0,score=0,message='',messageTime=0;
+    const stageNames=['MGLISTY LAS','KAMIENNE WZGÓRZA','NOCNA TWIERDZA'];
+    const bossNames=['STRAŻNIK MCHU','GŁAZOWY OLBRZYM','WŁADCA CIENI'];
+    let player,boss,enemies,coins,platforms,camera=0,stars=[],last=0;
+    const rnd=(a,b)=>a+Math.random()*(b-a);
+    function resize(){
+      const dpr=Math.min(window.devicePixelRatio||1,2);
+      canvas.width=innerWidth*dpr;canvas.height=innerHeight*dpr;
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      scale=Math.min(innerWidth/W,innerHeight/H);offsetX=(innerWidth-W*scale)/2;offsetY=(innerHeight-H*scale)/2;
+    }
+    addEventListener('resize',resize);resize();
+    for(let i=0;i<75;i++)stars.push([rnd(0,WORLD),rnd(35,360),rnd(1,2)]);
+    function start(){
+      stage=0;lives=3;coinsCollected=0;score=0;loadStage();mode='playing';
+    }
+    function loadStage(){
+      player={x:70,y:GROUND-58,w:38,h:58,vx:0,vy:0,ground:false,face:1,inv:0,attack:0,cooldown:0,walk:0};
+      platforms=[ [300,435,145],[530,365,130],[760,420,150],[1020,350,155],[1280,410,145],[1530,335,170],[1810,415,150],[2070,355,160],[2350,425,140] ];
+      coins=[ [180,465],[350,395],[400,395],[580,325],[625,325],[820,380],[875,380],[1060,310],[1110,310],[1340,370],[1590,295],[1650,295],[1870,375],[2130,315],[2190,315],[2400,385],[2570,465] ].map(p=>({x:p[0],y:p[1],got:false}));
+      enemies=[430,690,930,1190,1460,1740,2010,2310].map((x,i)=>({x,y:GROUND-65,w:32,h:65,left:x-65,right:x+65,direction:i%2?-1:1,alive:true}));
+      boss={x:2700,y:GROUND-92,w:230,h:92,hp:4,maxHp:4,left:2610,right:2860,direction:-1,awake:false,flash:0};
+      message=stageNames[stage];messageTime=2.4;
+    }
+    function rects(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
+    function hurt(){
+      if(player.inv>0||mode!=='playing')return;
+      lives--;player.inv=1.5;
+      if(lives<=0){mode='gameover'}else{player.x=70;player.y=GROUND-player.h;player.vy=0}
+    }
+    function update(dt){
+      if(mode==='menu'||mode==='gameover'||mode==='victory')return;
+      messageTime=Math.max(0,messageTime-dt);
+      player.inv=Math.max(0,player.inv-dt);player.attack=Math.max(0,player.attack-dt);player.cooldown=Math.max(0,player.cooldown-dt);
+      if(keys.left){player.vx=-240;player.face=-1;player.walk+=dt}
+      else if(keys.right){player.vx=240;player.face=1;player.walk+=dt}
+      else player.vx=0;
+      if(keys.jump&&player.ground){player.vy=-700;player.ground=false}
+      if(keys.attack&&player.cooldown<=0){player.attack=.18;player.cooldown=.42}
+      player.vy+=1750*dt;player.x+=player.vx*dt;player.y+=player.vy*dt;
+      player.x=Math.max(0,Math.min(WORLD-player.w,player.x));
+      player.ground=false;
+      const foot={x:player.x,y:player.y,w:player.w,h:player.h};
+      platforms.forEach(p=>{
+        if(player.vy>=0&&player.x+player.w>p[0]&&player.x<p[0]+p[2]&&player.y+player.h>=p[1]&&player.y+player.h-p[1]<=18+player.vy*dt){
+          player.y=p[1]-player.h;player.vy=0;player.ground=true;
+        }
+      });
+      if(player.y+player.h>=GROUND&&player.vy>=0){player.y=GROUND-player.h;player.vy=0;player.ground=true}
+      if(player.y>H+120)hurt();
+      coins.forEach(c=>{if(!c.got&&Math.hypot(player.x+player.w/2-c.x,player.y+player.h/2-c.y)<38){c.got=true;coinsCollected++;score+=100}});
+      enemies.forEach(e=>{
+        if(!e.alive)return;
+        e.x+=e.direction*55*dt;if(e.x<=e.left||e.x>=e.right)e.direction*=-1;
+        if(rects(player,e)){
+          if(player.attack){e.alive=false;score+=250}else hurt();
+        }
+      });
+      if(player.x>boss.left-220)boss.awake=true;
+      if(boss.awake&&boss.hp>0){
+        boss.x+=boss.direction*75*dt;if(boss.x<=boss.left||boss.x>=boss.right)boss.direction*=-1;
+        boss.flash=Math.max(0,boss.flash-dt);
+        if(player.attack){const ar={x:player.face>0?player.x+player.w:player.x-58,y:player.y+10,w:58,h:48};if(rects(ar,boss)&&boss.flash<=0){boss.hp--;boss.flash=.65;if(boss.hp<=0){score+=1000;stage++;if(stage>=3)mode='victory';else loadStage()}}}
+        else if(rects(player,boss))hurt();
+      }
+      camera=Math.max(0,Math.min(WORLD-W,player.x-W*.38));
+    }
+    function text(s,x,y,size=20,color='#f4f1e1',align='left'){
+      ctx.fillStyle=color;ctx.font=`900 ${size}px system-ui`;ctx.textAlign=align;ctx.fillText(s,x,y);
+    }
+    function drawBackground(){
+      ctx.fillStyle=stage===2?'#0d1020':stage===1?'#25233d':'#11172b';ctx.fillRect(0,0,W,H);
+      stars.forEach(s=>{let x=s[0]-camera*.22;if(x>0&&x<W){ctx.fillStyle='#8aa0a8';ctx.fillRect(x,s[1],s[2],s[2])}});
+      ctx.fillStyle=stage===1?'#35304a':'#1b2d34';
+      ctx.beginPath();ctx.moveTo(0,GROUND);
+      for(let x=-100;x<W+200;x+=170){ctx.quadraticCurveTo(x+85,340-Math.sin((x+camera*.15)/220)*50,x+170,GROUND)}ctx.lineTo(W,H);ctx.fill();
+      ctx.fillStyle='#11151d';ctx.fillRect(0,GROUND,W,H-GROUND);
+    }
+    function drawPlatforms(){platforms.forEach(p=>{ctx.fillStyle='#6d5843';ctx.fillRect(p[0]-camera,p[1],p[2],16);ctx.fillStyle='#9e8061';ctx.fillRect(p[0]-camera,p[1],p[2],5)});ctx.fillStyle='#26312d';ctx.fillRect(0-camera,GROUND,WORLD,100)}
+    function drawPlayer(){
+      let x=player.x-camera,y=player.y;
+      ctx.save();ctx.translate(x+player.w/2,y);ctx.scale(player.face,1);
+      ctx.fillStyle=player.inv>0&&Math.floor(player.inv*10)%2?'#ff5967':'#17131f';ctx.fillRect(-15,12,30,46);
+      ctx.fillStyle='#d23a44';ctx.fillRect(-18,18,36,25);ctx.fillStyle='#e8d5ba';ctx.beginPath();ctx.arc(0,8,10,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#17131f';ctx.beginPath();ctx.moveTo(-12,0);ctx.lineTo(12,0);ctx.lineTo(7,-10);ctx.lineTo(-7,-10);ctx.fill();
+      if(player.attack){ctx.strokeStyle='#f0d3a1';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(10,22);ctx.lineTo(46,16);ctx.stroke()}
+      ctx.restore();
+    }
+    function drawCoin(c){if(c.got)return;let x=c.x-camera,y=c.y+Math.sin(performance.now()/220+c.x)*4;ctx.fillStyle='#ffcf59';ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff2b3';ctx.lineWidth=2;ctx.stroke()}
+    function drawEnemy(e){if(!e.alive)return;let x=e.x-camera;ctx.fillStyle='#7f963e';ctx.fillRect(x,e.y||GROUND-e.h,e.w,e.h);ctx.fillStyle='#d23a44';ctx.fillRect(x+7,(e.y||GROUND-e.h)+12,18,8)}
+    function drawBoss(){
+      if(boss.hp<=0)return;let x=boss.x-camera,y=boss.y;ctx.fillStyle=boss.flash>0?'#ff5967':'#5d3a52';ctx.fillRect(x,y,boss.w,boss.h);
+      ctx.fillStyle='#17131f';ctx.fillRect(x+35,y-35,160,45);ctx.fillStyle='#d23a44';ctx.fillRect(x+55,y-20,120,8);
+      ctx.fillStyle='#ffcf59';ctx.fillRect(x+55,y-20,120*(boss.hp/boss.maxHp),8);
+    }
+    function drawHud(){
+      text('ŻYCIA '+lives,24,38,20);text('MONETY '+coinsCollected,24,68,18,'#ffcf59');
+      text(stageNames[stage],W/2,38,22,'#f4f1e1','center');
+      text('PUNKTY '+score,W-24,38,18,'#f4f1e1','right');
+    }
+    function draw(){
+      ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,innerWidth,innerHeight);
+      ctx.fillStyle='#090b13';ctx.fillRect(0,0,innerWidth,innerHeight);
+      ctx.translate(offsetX,offsetY);ctx.scale(scale,scale);
+      if(mode==='menu'){
+        const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#11172b');g.addColorStop(1,'#090b13');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+        ctx.fillStyle='#d23a44';ctx.beginPath();ctx.arc(780,160,90,0,Math.PI*2);ctx.fill();
+        text('SUPER RONIN',W/2,220,58,'#f4f1e1','center');text('ADVENTURE',W/2,278,58,'#d23a44','center');
+        ctx.fillStyle='#1e263f';ctx.beginPath();ctx.roundRect(350,340,300,72,12);ctx.fill();text('GRAJ',500,386,32,'#fff','center');
+        text('Sterowanie dotykowe i klawiatura',W/2,470,18,'#b4bac8','center');
+      }else{
+        drawBackground();drawPlatforms();coins.forEach(drawCoin);enemies.forEach(drawEnemy);drawBoss();drawPlayer();drawHud();
+        if(messageTime>0)text(message,W/2,H/2,42,'#f4f1e1','center');
+        if(mode==='gameover'||mode==='victory'){
+          ctx.fillStyle='rgba(8,10,18,.82)';ctx.fillRect(0,0,W,H);
+          text(mode==='victory'?'ZWYCIĘSTWO':'KONIEC GRY',W/2,260,52,mode==='victory'?'#ffcf59':'#d23a44','center');
+          ctx.fillStyle='#1e263f';ctx.beginPath();ctx.roundRect(350,330,300,72,12);ctx.fill();text('JESZCZE RAZ',500,376,28,'#fff','center');
+        }
+      }
+    }
+    function hitMenu(x,y){
+      x=(x-offsetX)/scale;y=(y-offsetY)/scale;
+      if(x>=350&&x<=650&&y>=340&&y<=412)return true;
+      if(mode==='gameover'||mode==='victory')return x>=350&&x<=650&&y>=330&&y<=402;
+      return false;
+    }
+    canvas.addEventListener('pointerdown',e=>{if(mode==='menu'||mode==='gameover'||mode==='victory'){if(hitMenu(e.clientX,e.clientY))start()}});
+    addEventListener('keydown',e=>{
+      if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;if(e.key==='ArrowRight'||e.key==='d')keys.right=true;
+      if(e.key==='ArrowUp'||e.key==='w'||e.key===' ')keys.jump=true;if(e.key==='x'||e.key==='Enter')keys.attack=true;
+    });
+    addEventListener('keyup',e=>{
+      if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;if(e.key==='ArrowRight'||e.key==='d')keys.right=false;
+      if(e.key==='ArrowUp'||e.key==='w'||e.key===' ')keys.jump=false;if(e.key==='x'||e.key==='Enter')keys.attack=false;
+    });
+    document.querySelectorAll('[data-key]').forEach(btn=>{
+      const k=btn.dataset.key;
+      btn.addEventListener('pointerdown',e=>{e.preventPreventDefault?.();e.preventDefault();btn.setPointerCapture(e.pointerId);keys[k]=true;btn.classList.add('active')});
+      const release=()=>{keys[k]=false;btn.classList.remove('active')};
+      btn.addEventListener('pointerup',release);btn.addEventListener('pointercancel',release);btn.addEventListener('lostpointercapture',release);
+    });
+    function loop(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+    let deferred;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;document.getElementById('install').style.display='block'});
+    document.getElementById('install').addEventListener('click',async()=>{if(deferred){deferred.prompt();await deferred.userChoice;deferred=null}});
+    if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./ronin-sw.js'));
+  })();
+  </script>
+</body>
+</html>
