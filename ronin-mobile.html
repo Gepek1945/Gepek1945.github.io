@@ -293,13 +293,23 @@
       syncControls();
     }
     gameAction.addEventListener('pointerdown',e=>{e.preventDefault();if(mode==='menu'||mode==='gameover'||mode==='victory')start()});
+    canvas.addEventListener('pointerdown',e=>{
+      if(mode!=='playing'||e.button!==0)return;
+      e.preventDefault();canvas.setPointerCapture(e.pointerId);keys.attack=true;
+    });
+    const releaseMouseAttack=()=>{keys.attack=false};
+    canvas.addEventListener('pointerup',releaseMouseAttack);
+    canvas.addEventListener('pointercancel',releaseMouseAttack);
+    canvas.addEventListener('lostpointercapture',releaseMouseAttack);
     addEventListener('keydown',e=>{
+      if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))e.preventDefault();
       if(e.key==='Enter'&&(mode==='menu'||mode==='gameover'||mode==='victory')){start();e.preventDefault()}
       if(e.key==='Escape'){mode='menu';syncControls()}
       if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;if(e.key==='ArrowRight'||e.key==='d')keys.right=true;
       if(e.key==='ArrowUp'||e.key==='w'||e.key===' ')keys.jump=true;if(e.key==='x')keys.attack=true;
     });
     addEventListener('keyup',e=>{
+      if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))e.preventDefault();
       if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;if(e.key==='ArrowRight'||e.key==='d')keys.right=false;
       if(e.key==='ArrowUp'||e.key==='w'||e.key===' ')keys.jump=false;if(e.key==='x')keys.attack=false;
     });
