@@ -12,17 +12,20 @@
     :root{color-scheme:dark}*{box-sizing:border-box}
     html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090b13;touch-action:none;font-family:system-ui,-apple-system,sans-serif}
     #game{position:fixed;inset:0;width:100%;height:100%;display:block}
+    #gameAction{display:none;position:fixed;z-index:4;border:2px solid #e32636;border-radius:12px;background:#d23a44;color:#fff;font-size:clamp(18px,4vw,32px);font-weight:900;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
     #controls{position:fixed;inset:0;pointer-events:none;z-index:3}
-    .pad{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));left:calc(18px + env(safe-area-inset-left));display:flex;gap:10px}
-    .right{left:auto;right:calc(18px + env(safe-area-inset-right));align-items:flex-end}
-    .control{pointer-events:auto;width:68px;height:68px;border:2px solid rgba(255,255,255,.25);border-radius:50%;background:rgba(17,23,43,.72);color:#fff;font-size:26px;font-weight:900;backdrop-filter:blur(6px);display:grid;place-items:center;user-select:none;-webkit-user-select:none}
+    #controls[hidden]{display:none}
+    .pad{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));left:calc(12px + env(safe-area-inset-left));display:flex;gap:8px}
+    .right{left:auto;right:calc(12px + env(safe-area-inset-right));align-items:flex-end}
+    .control{pointer-events:auto;width:clamp(54px,16vw,72px);height:clamp(54px,16vw,72px);padding:0;border:2px solid rgba(255,255,255,.25);border-radius:50%;background:rgba(17,23,43,.82);color:#fff;font-size:26px;font-weight:900;backdrop-filter:blur(6px);display:grid;place-items:center;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
     .control:active,.control.active{background:rgba(227,38,54,.9);transform:scale(.94)}
-    .attack{width:78px;height:78px;background:rgba(227,38,54,.72)}
-    #install{display:none;position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));z-index:4;border:1px solid #63404a;border-radius:10px;background:#151b30;color:#fff;padding:10px 14px;font-weight:800}
+    .attack{width:clamp(60px,18vw,82px);height:clamp(60px,18vw,82px);background:rgba(227,38,54,.86)}
+    #install{position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));z-index:4;border:1px solid #63404a;border-radius:10px;background:#151b30;color:#fff;padding:10px 14px;font-weight:800;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   </style>
 </head>
 <body>
   <canvas id="game"></canvas>
+  <button id="gameAction" type="button">GRAJ</button>
   <button id="install" type="button">ZAINSTALUJ</button>
   <div id="controls">
     <div class="pad">
@@ -37,6 +40,7 @@
   <script>
   (() => {
     const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+    const gameAction=document.getElementById('gameAction'),controls=document.getElementById('controls');
     const W=1000,H=620,GROUND=520,WORLD=3000;
     let scale=1,offsetX=0,offsetY=0;
     const keys={left:false,right:false,jump:false,attack:false};
@@ -50,6 +54,21 @@
       canvas.width=innerWidth*dpr;canvas.height=innerHeight*dpr;
       ctx.setTransform(dpr,0,0,dpr,0,0);
       scale=Math.min(innerWidth/W,innerHeight/H);offsetX=(innerWidth-W*scale)/2;offsetY=(innerHeight-H*scale)/2;
+      positionGameAction();
+    }
+    function positionGameAction(){
+      gameAction.style.left=`${offsetX+W/2*scale}px`;
+      gameAction.style.top=`${offsetY+(mode==='menu'?376:366)*scale}px`;
+      gameAction.style.width=`${300*scale}px`;
+      gameAction.style.height=`${72*scale}px`;
+    }
+    function syncControls(){
+      const showAction=mode==='menu'||mode==='gameover'||mode==='victory';
+      controls.hidden=mode!=='playing';
+      gameAction.style.display=showAction?'block':'none';
+      gameAction.textContent=mode==='menu'?'GRAJ':'JESZCZE RAZ';
+      gameAction.setAttribute('aria-label',mode==='menu'?'Rozpocznij grę':'Uruchom grę ponownie');
+      positionGameAction();
     }
     addEventListener('resize',resize);resize();
     for(let i=0;i<75;i++)stars.push([rnd(0,WORLD),rnd(35,360),rnd(1,2)]);
@@ -137,7 +156,7 @@
     }
     function drawHud(){
       text('ŻYCIA '+lives,24,38,20);text('MONETY '+coinsCollected,24,68,18,'#ffcf59');
-      text(stageNames[stage],W/2,38,22,'#f4f1e1','center');
+      text(stageNames[stage]||'KONIEC PRZYGODY',W/2,38,22,'#f4f1e1','center');
       text('PUNKTY '+score,W-24,38,18,'#f4f1e1','right');
     }
     function draw(){
@@ -148,25 +167,18 @@
         const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#11172b');g.addColorStop(1,'#090b13');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
         ctx.fillStyle='#d23a44';ctx.beginPath();ctx.arc(780,160,90,0,Math.PI*2);ctx.fill();
         text('SUPER RONIN',W/2,220,58,'#f4f1e1','center');text('ADVENTURE',W/2,278,58,'#d23a44','center');
-        ctx.fillStyle='#1e263f';ctx.beginPath();ctx.roundRect(350,340,300,72,12);ctx.fill();text('GRAJ',500,386,32,'#fff','center');
-        text('Sterowanie dotykowe i klawiatura',W/2,470,18,'#b4bac8','center');
+        text('Dotknij przycisku, aby rozpocząć',W/2,470,18,'#b4bac8','center');
       }else{
         drawBackground();drawPlatforms();coins.forEach(drawCoin);enemies.forEach(drawEnemy);drawBoss();drawPlayer();drawHud();
         if(messageTime>0)text(message,W/2,H/2,42,'#f4f1e1','center');
         if(mode==='gameover'||mode==='victory'){
           ctx.fillStyle='rgba(8,10,18,.82)';ctx.fillRect(0,0,W,H);
           text(mode==='victory'?'ZWYCIĘSTWO':'KONIEC GRY',W/2,260,52,mode==='victory'?'#ffcf59':'#d23a44','center');
-          ctx.fillStyle='#1e263f';ctx.beginPath();ctx.roundRect(350,330,300,72,12);ctx.fill();text('JESZCZE RAZ',500,376,28,'#fff','center');
         }
       }
+      syncControls();
     }
-    function hitMenu(x,y){
-      x=(x-offsetX)/scale;y=(y-offsetY)/scale;
-      if(x>=350&&x<=650&&y>=340&&y<=412)return true;
-      if(mode==='gameover'||mode==='victory')return x>=350&&x<=650&&y>=330&&y<=402;
-      return false;
-    }
-    canvas.addEventListener('pointerdown',e=>{if(mode==='menu'||mode==='gameover'||mode==='victory'){if(hitMenu(e.clientX,e.clientY))start()}});
+    gameAction.addEventListener('click',start);
     addEventListener('keydown',e=>{
       if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;if(e.key==='ArrowRight'||e.key==='d')keys.right=true;
       if(e.key==='ArrowUp'||e.key==='w'||e.key===' ')keys.jump=true;if(e.key==='x'||e.key==='Enter')keys.attack=true;
@@ -177,13 +189,22 @@
     });
     document.querySelectorAll('[data-key]').forEach(btn=>{
       const k=btn.dataset.key;
-      btn.addEventListener('pointerdown',e=>{e.preventPreventDefault?.();e.preventDefault();btn.setPointerCapture(e.pointerId);keys[k]=true;btn.classList.add('active')});
+      btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);keys[k]=true;btn.classList.add('active')});
       const release=()=>{keys[k]=false;btn.classList.remove('active')};
       btn.addEventListener('pointerup',release);btn.addEventListener('pointercancel',release);btn.addEventListener('lostpointercapture',release);
     });
     function loop(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
-    let deferred;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;document.getElementById('install').style.display='block'});
-    document.getElementById('install').addEventListener('click',async()=>{if(deferred){deferred.prompt();await deferred.userChoice;deferred=null}});
+    let deferred;
+    const installButton=document.getElementById('install');
+    const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    const isStandalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+    installButton.hidden=isStandalone;
+    window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;installButton.hidden=false});
+    installButton.addEventListener('click',async()=>{
+      if(deferred){deferred.prompt();await deferred.userChoice;deferred=null}
+      else if(isIOS)window.alert('W Safari stuknij Udostępnij, a następnie „Do ekranu początkowego”.');
+      else window.alert('Otwórz menu przeglądarki i wybierz „Zainstaluj aplikację” lub „Dodaj do ekranu głównego”.');
+    });
     if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./ronin-sw.js'));
   })();
   </script>
