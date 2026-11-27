@@ -12,7 +12,9 @@
     :root{color-scheme:dark}*{box-sizing:border-box}
     html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090b13;touch-action:none;font-family:system-ui,-apple-system,sans-serif}
     #game{position:fixed;inset:0;width:100%;height:100%;display:block}
-    #gameAction{display:none;position:fixed;z-index:4;left:50%;top:60%;width:min(82vw,420px);height:clamp(76px,12vh,108px);transform:translate(-50%,-50%);border:3px solid #ff7380;border-radius:16px;background:#d23a44;color:#fff;font-size:clamp(26px,7vw,42px);font-weight:900;box-shadow:0 8px 28px #0009;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+    #gameAction{display:none;position:fixed;z-index:4;left:50%;top:50%;width:min(82vw,320px);height:clamp(72px,12vh,96px);transform:translate(-50%,-50%);border:3px solid #ffad67;border-radius:13px;background:#6f2f3e;color:#fff;font-size:clamp(26px,7vw,40px);font-weight:900;box-shadow:0 8px 28px #0009;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+    #rotateHint{display:none;position:fixed;z-index:2;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(92vw,430px);padding:12px 16px;border:1px solid #933646;border-radius:10px;background:rgba(17,25,43,.94);color:#f5f1e1;text-align:center;font-size:14px;font-weight:800;letter-spacing:.04em}
+    @media(orientation:portrait){#rotateHint{display:block}}
     #controls{position:fixed;inset:0;pointer-events:none;z-index:3}
     #controls[hidden]{display:none}
     .pad{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));left:calc(12px + env(safe-area-inset-left));display:flex;gap:8px}
@@ -26,6 +28,7 @@
 <body>
   <canvas id="game"></canvas>
   <button id="gameAction" type="button">GRAJ</button>
+  <div id="rotateHint">OBRÓĆ TELEFON POZIOMO, ABY GRAĆ W ORYGINALNYM UKŁADZIE</div>
   <button id="install" type="button">ZAINSTALUJ</button>
   <div id="controls">
     <div class="pad">
@@ -42,7 +45,7 @@
     const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
     const gameAction=document.getElementById('gameAction'),controls=document.getElementById('controls');
     const W=1000,H=620,GROUND=520,WORLD=3000;
-    let scale=1,viewW=W;
+    let scale=1,offsetX=0,offsetY=0,viewW=W;
     const keys={left:false,right:false,jump:false,attack:false};
     let mode='menu',stage=0,lives=3,coinsCollected=0,score=0,message='',messageTime=0;
     const stageNames=['MGLISTY LAS','KAMIENNE WZGÓRZA','NOCNA TWIERDZA'];
@@ -53,7 +56,14 @@
       const dpr=Math.min(window.devicePixelRatio||1,2);
       canvas.width=innerWidth*dpr;canvas.height=innerHeight*dpr;
       ctx.setTransform(dpr,0,0,dpr,0,0);
-      scale=innerHeight/H;viewW=innerWidth/scale;
+      scale=Math.min(innerWidth/W,innerHeight/H);
+      offsetX=(innerWidth-W*scale)/2;offsetY=(innerHeight-H*scale)/2;
+      viewW=W;
+      positionGameAction();
+    }
+    function positionGameAction(){
+      gameAction.style.left=`${offsetX+W/2*scale}px`;
+      gameAction.style.top=`${offsetY+459*scale}px`;
     }
     function syncControls(){
       const showAction=mode==='menu'||mode==='gameover'||mode==='victory';
@@ -122,12 +132,23 @@
       ctx.fillStyle=color;ctx.font=`900 ${size}px system-ui`;ctx.textAlign=align;ctx.fillText(s,x,y);
     }
     function drawBackground(){
-      ctx.fillStyle=stage===2?'#0d1020':stage===1?'#25233d':'#11172b';ctx.fillRect(0,0,viewW,H);
-      stars.forEach(s=>{let x=s[0]-camera*.22;if(x>0&&x<viewW){ctx.fillStyle='#8aa0a8';ctx.fillRect(x,s[1],s[2],s[2])}});
-      ctx.fillStyle=stage===1?'#35304a':'#1b2d34';
-      ctx.beginPath();ctx.moveTo(0,GROUND);
-      for(let x=-100;x<viewW+200;x+=170){ctx.quadraticCurveTo(x+85,340-Math.sin((x+camera*.15)/220)*50,x+170,GROUND)}ctx.lineTo(viewW,H);ctx.fill();
-      ctx.fillStyle='#11151d';ctx.fillRect(0,GROUND,viewW,H-GROUND);
+      ctx.fillStyle=stage===2?'#111a31':stage===1?'#17233b':'#111a31';ctx.fillRect(0,0,viewW,H);
+      stars.forEach(s=>{let x=(s[0]-camera*.12+viewW)%viewW;if(x>=0){ctx.fillStyle='#b7c7de';ctx.beginPath();ctx.arc(x,s[1],s[2],0,Math.PI*2);ctx.fill()}});
+      const sunX=(viewW-170-camera*.05%120+viewW)%viewW;
+      ctx.fillStyle='#f7be73';ctx.beginPath();ctx.arc(sunX,115,42,0,Math.PI*2);ctx.fill();
+      [[.18,'#2b3d53',405,220,100],[.32,'#234b4c',455,180,75]].forEach(([depth,color,base,spacing,height])=>{
+        const offset=(camera*depth)%spacing;
+        for(let i=-2;i<Math.ceil(viewW/spacing)+3;i++){
+          const x=i*spacing-offset;
+          ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x,base);ctx.lineTo(x+spacing/2,base-height);ctx.lineTo(x+spacing,base);ctx.closePath();ctx.fill();
+        }
+      });
+      for(let i=0;i<5;i++){
+        const x=(i*260-camera*.22+viewW+180)%(viewW+180)-80,y=110+i%3*55;
+        ctx.fillStyle='#36485b';ctx.beginPath();ctx.ellipse(x+42,y+12,50,12,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(x+30,y+12,21,0,Math.PI*2);ctx.arc(x+58,y+8,27,0,Math.PI*2);ctx.fill();
+      }
+      ctx.fillStyle=stage===1?'#263247':'#182329';ctx.fillRect(0,GROUND,viewW,H-GROUND);
+      ctx.fillStyle='#26312d';ctx.fillRect(0,GROUND,viewW,12);
     }
     function drawPlatforms(){platforms.forEach(p=>{ctx.fillStyle='#6d5843';ctx.fillRect(p[0]-camera,p[1],p[2],16);ctx.fillStyle='#9e8061';ctx.fillRect(p[0]-camera,p[1],p[2],5)});ctx.fillStyle='#26312d';ctx.fillRect(0-camera,GROUND,WORLD,100)}
     function drawPlayer(){
@@ -147,13 +168,6 @@
       ctx.fillStyle='#ffcf59';ctx.fillRect(x+55,y-20,120*(boss.hp/boss.maxHp),8);
     }
     function drawHud(){
-      if(viewW<620){
-        text('ŻYCIA '+lives,14,34,16);
-        text('MONETY '+coinsCollected,14,60,15,'#ffcf59');
-        text(stageNames[stage]||'KONIEC PRZYGODY',viewW/2,96,17,'#f4f1e1','center');
-        text('PKT '+score,viewW-14,60,15,'#f4f1e1','right');
-        return;
-      }
       text('ŻYCIA '+lives,24,38,20);text('MONETY '+coinsCollected,24,68,18,'#ffcf59');
       text(stageNames[stage]||'KONIEC PRZYGODY',viewW/2,38,22,'#f4f1e1','center');
       text('PUNKTY '+score,viewW-24,38,18,'#f4f1e1','right');
@@ -161,19 +175,27 @@
     function draw(){
       ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,innerWidth,innerHeight);
       ctx.fillStyle='#090b13';ctx.fillRect(0,0,innerWidth,innerHeight);
-      ctx.scale(scale,scale);
+      ctx.translate(offsetX,offsetY);ctx.scale(scale,scale);
       if(mode==='menu'){
-        const g=ctx.createLinearGradient(0,0,viewW,H);g.addColorStop(0,'#11172b');g.addColorStop(1,'#090b13');ctx.fillStyle=g;ctx.fillRect(0,0,viewW,H);
-        ctx.fillStyle='#d23a44';ctx.beginPath();ctx.arc(viewW*.78,160,90,0,Math.PI*2);ctx.fill();
-        const titleSize=Math.min(58,viewW*.115);
-        text('SUPER RONIN',viewW/2,220,titleSize,'#f4f1e1','center');text('ADVENTURE',viewW/2,278,titleSize,'#d23a44','center');
-        text('Dotknij przycisku, aby rozpocząć',viewW/2,470,Math.min(18,viewW*.055),'#b4bac8','center');
+        drawBackground();
+        ctx.fillStyle='#11192b';ctx.beginPath();ctx.roundRect(125,75,750,470,24);ctx.fill();
+        ctx.strokeStyle='#933646';ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(125,75,750,470,24);ctx.stroke();
+        text('RONIN',W/2,160,48,'#f5595c','center');
+        text('SHADOW TRAIL',W/2,212,28,'#ffcf59','center');
+        text('Oryginalna przygodowa platformówka 2D',W/2,275,20,'#f5f1e1','center');
+        text('Przeskakuj nad stworami, zbieraj monety i pokonaj trzech bossów.',W/2,310,15,'#b5c2d2','center');
+        text('DOTYK: RUCH · SKOK · ATAK',W/2,350,17,'#ffcf59','center');
+        text('Zbieraj monety i przemierzaj kolejne poziomy',W/2,382,15,'#ffcf59','center');
+        text('Darmowa przygoda na iOS i Androida',W/2,405,15,'#b5c2d2','center');
+        ctx.fillStyle='#6f2f3e';ctx.beginPath();ctx.roundRect(365,430,270,58,13);ctx.fill();
+        ctx.strokeStyle='#ffad67';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(365,430,270,58,13);ctx.stroke();
+        text('Dotknij przycisku, aby rozpocząć',W/2,510,15,'#b5c2d2','center');
       }else{
         drawBackground();drawPlatforms();coins.forEach(drawCoin);enemies.forEach(drawEnemy);drawBoss();drawPlayer();drawHud();
-        if(messageTime>0)text(message,viewW/2,H/2,Math.min(42,viewW*.12),'#f4f1e1','center');
+        if(messageTime>0)text(message,viewW/2,H/2,42,'#f4f1e1','center');
         if(mode==='gameover'||mode==='victory'){
           ctx.fillStyle='rgba(8,10,18,.82)';ctx.fillRect(0,0,viewW,H);
-          text(mode==='victory'?'ZWYCIĘSTWO':'KONIEC GRY',viewW/2,260,Math.min(52,viewW*.14),mode==='victory'?'#ffcf59':'#d23a44','center');
+          text(mode==='victory'?'ZWYCIĘSTWO':'KONIEC GRY',viewW/2,260,52,mode==='victory'?'#ffcf59':'#d23a44','center');
         }
       }
       syncControls();
