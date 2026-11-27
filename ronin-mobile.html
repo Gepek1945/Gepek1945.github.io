@@ -107,7 +107,7 @@
       else if(keys.right){player.vx=270;player.face=1;player.walk+=dt*13}
       else player.vx=0;
       if(keys.jump&&player.ground){player.vy=-700;player.ground=false}
-      if(keys.attack&&player.cooldown<=0){player.attack=.18;player.cooldown=.42}
+      if(keys.attack&&player.cooldown<=0){player.attack=.22;player.cooldown=.34}
       player.vy+=1750*dt;player.x+=player.vx*dt;player.y+=player.vy*dt;
       player.x=Math.max(0,Math.min(WORLD-player.w,player.x));
       player.ground=false;
@@ -194,11 +194,11 @@
       const polygon=(points,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(...points[0]);points.slice(1).forEach(p=>ctx.lineTo(...p));ctx.closePath();ctx.fill()};
       const lines=(points,color,width)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(...points[0]);points.slice(1).forEach(p=>ctx.lineTo(...p));ctx.stroke()};
       polygon([[x+9,y+23],[x-5,y+43],[x+10,y+47]],rgb(133,34,54));
-      lines([[x+10,y+40],[x+29,y+25]],rgb(39,31,37),8);
-      lines([[x+10,y+40],[x+29,y+25]],rgb(139,87,67),3);
       ctx.fillStyle=rgb(174,42,59);roundedRect(x+7,y+22,25,27,6);ctx.fill();
       ctx.fillStyle=rgb(35,32,41);roundedRect(x+6,y+42,11,14+step,4);ctx.fill();
       roundedRect(x+22,y+42,11,14-step,4);ctx.fill();
+      lines([[x+10,y+40],[x+29,y+25]],rgb(39,31,37),8);
+      lines([[x+10,y+40],[x+29,y+25]],rgb(139,87,67),3);
       ctx.fillStyle=rgb(229,174,127);ctx.beginPath();ctx.ellipse(x+20.5,y+15.5,12.5,12.5,0,0,Math.PI*2);ctx.fill();
       polygon([[x+6,y+14],[x+8,y+2],[x+20,y-5],[x+35,y+5],[x+34,y+20]],rgb(125,31,51));
       ctx.fillStyle=rgb(32,31,40);ctx.fillRect(x+11,y+14,21,7);
