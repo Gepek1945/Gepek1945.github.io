@@ -11,7 +11,7 @@
   <style>
     :root{color-scheme:dark}*{box-sizing:border-box}
     html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090b13;touch-action:none;font-family:system-ui,-apple-system,sans-serif}
-    #game{position:fixed;inset:0;width:100%;height:100%;display:block}
+    #game{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
     #gameAction{display:none;position:fixed;z-index:4;left:50%;top:50%;width:min(82vw,320px);height:clamp(72px,12vh,96px);transform:translate(-50%,-50%);border:3px solid #ffad67;border-radius:13px;background:#6f2f3e;color:#fff;font-size:clamp(26px,7vw,40px);font-weight:900;box-shadow:0 8px 28px #0009;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
     #rotateHint{display:none;position:fixed;z-index:2;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(92vw,430px);padding:12px 16px;border:1px solid #933646;border-radius:10px;background:rgba(17,25,43,.94);color:#f5f1e1;text-align:center;font-size:14px;font-weight:800;letter-spacing:.04em}
     @media(orientation:portrait){#rotateHint{display:block}}
@@ -27,7 +27,7 @@
 </head>
 <body>
   <canvas id="game"></canvas>
-  <button id="gameAction" type="button">GRAJ</button>
+  <button id="gameAction" type="button">URUCHOM</button>
   <div id="rotateHint">OBRÓĆ TELEFON POZIOMO, ABY GRAĆ W ORYGINALNYM UKŁADZIE</div>
   <button id="install" type="button">ZAINSTALUJ</button>
   <div id="controls">
@@ -45,7 +45,7 @@
     const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
     const gameAction=document.getElementById('gameAction'),controls=document.getElementById('controls');
     const W=1000,H=620,GROUND=520,WORLD=3000;
-    let scale=1,offsetX=0,offsetY=0,viewW=W;
+    let scale=1,offsetX=0,offsetY=0,viewW=W,dpr=1;
     const keys={left:false,right:false,jump:false,attack:false};
     let mode='menu',stage=0,lives=3,coinsCollected=0,score=0,message='',messageTime=0;
     const stageNames=['MGLISTY LAS','KAMIENNE WZGÓRZA','NOCNA TWIERDZA'];
@@ -53,7 +53,7 @@
     let player,boss,enemies,coins,platforms,camera=0,stars=[],last=0;
     const rnd=(a,b)=>a+Math.random()*(b-a);
     function resize(){
-      const dpr=Math.min(window.devicePixelRatio||1,2);
+      dpr=Math.min(window.devicePixelRatio||1,2);
       canvas.width=innerWidth*dpr;canvas.height=innerHeight*dpr;
       ctx.setTransform(dpr,0,0,dpr,0,0);
       scale=Math.min(innerWidth/W,innerHeight/H);
@@ -69,7 +69,7 @@
       const showAction=mode==='menu'||mode==='gameover'||mode==='victory';
       controls.hidden=mode!=='playing';
       gameAction.style.display=showAction?'block':'none';
-      gameAction.textContent=mode==='menu'?'GRAJ':'JESZCZE RAZ';
+      gameAction.textContent=mode==='menu'?'URUCHOM':'JESZCZE RAZ';
       gameAction.setAttribute('aria-label',mode==='menu'?'Rozpocznij grę':'Uruchom grę ponownie');
     }
     addEventListener('resize',resize);resize();
@@ -150,22 +150,65 @@
       ctx.fillStyle=stage===1?'#263247':'#182329';ctx.fillRect(0,GROUND,viewW,H-GROUND);
       ctx.fillStyle='#26312d';ctx.fillRect(0,GROUND,viewW,12);
     }
-    function drawPlatforms(){platforms.forEach(p=>{ctx.fillStyle='#6d5843';ctx.fillRect(p[0]-camera,p[1],p[2],16);ctx.fillStyle='#9e8061';ctx.fillRect(p[0]-camera,p[1],p[2],5)});ctx.fillStyle='#26312d';ctx.fillRect(0-camera,GROUND,WORLD,100)}
-    function drawPlayer(){
-      let x=player.x-camera,y=player.y;
-      ctx.save();ctx.translate(x+player.w/2,y);ctx.scale(player.face,1);
-      ctx.fillStyle=player.inv>0&&Math.floor(player.inv*10)%2?'#ff5967':'#17131f';ctx.fillRect(-15,12,30,46);
-      ctx.fillStyle='#d23a44';ctx.fillRect(-18,18,36,25);ctx.fillStyle='#e8d5ba';ctx.beginPath();ctx.arc(0,8,10,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#17131f';ctx.beginPath();ctx.moveTo(-12,0);ctx.lineTo(12,0);ctx.lineTo(7,-10);ctx.lineTo(-7,-10);ctx.fill();
-      if(player.attack){ctx.strokeStyle='#f0d3a1';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(10,22);ctx.lineTo(46,16);ctx.stroke()}
-      ctx.restore();
+    function drawPlatforms(){
+      platforms.forEach(p=>{
+        let x=p[0]-camera,y=p[1],w=p[2];
+        ctx.fillStyle='#5d4a3a';ctx.fillRect(x,y,w,120);
+        ctx.fillStyle='#6fc96f';ctx.fillRect(x,y,w,13);
+        ctx.fillStyle='#78533d';
+        for(let sx=x+12;sx< x+w-42;sx+=42){ctx.fillRect(sx,y+22,2,Math.max(0,520-(y+22)));ctx.fillStyle='#78533d'}
+        ctx.fillStyle='#c18b4c';ctx.fillRect(x,y,w,7);
+        ctx.fillStyle='#463434';
+        for(let sx=x+15;sx<x+w-8;sx+=30){ctx.beginPath();ctx.arc(sx,y+15,2,0,Math.PI*2);ctx.fill()}
+      });
+      ctx.fillStyle='#3a3c36';ctx.fillRect(-camera,GROUND,WORLD,100);
     }
-    function drawCoin(c){if(c.got)return;let x=c.x-camera,y=c.y+Math.sin(performance.now()/220+c.x)*4;ctx.fillStyle='#ffcf59';ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff2b3';ctx.lineWidth=2;ctx.stroke()}
-    function drawEnemy(e){if(!e.alive)return;let x=e.x-camera;ctx.fillStyle='#7f963e';ctx.fillRect(x,e.y||GROUND-e.h,e.w,e.h);ctx.fillStyle='#d23a44';ctx.fillRect(x+7,(e.y||GROUND-e.h)+12,18,8)}
+    function drawPlayer(){
+      if(player.inv>0&&Math.floor(player.inv*12)%2===0)return;
+      let x=Math.floor(player.x-camera),y=Math.floor(player.y),step=player.ground?Math.round(Math.sin(player.walk*4)*2):0;
+      ctx.fillStyle='#852236';
+      ctx.beginPath();ctx.moveTo(x+9,y+23);ctx.lineTo(x-5,y+43);ctx.lineTo(x+10,y+47);ctx.closePath();ctx.fill();
+      ctx.strokeStyle='#272023';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(x+10,y+40);ctx.lineTo(x+29,y+25);ctx.stroke();
+      ctx.strokeStyle='#8b5743';ctx.lineWidth=3;ctx.stroke();
+      ctx.fillStyle='#ae2a3b';ctx.fillRect(x+7,y+22,25,27);
+      ctx.fillStyle='#232029';ctx.fillRect(x+6,y+42,11,14+step);ctx.fillRect(x+22,y+42,11,14-step);
+      ctx.fillStyle='#e5ae7f';ctx.fillRect(x+8,y+3,25,25);
+      ctx.fillStyle='#7d1f33';ctx.beginPath();ctx.moveTo(x+6,y+14);ctx.lineTo(x+8,y+2);ctx.lineTo(x+20,y-5);ctx.lineTo(x+35,y+5);ctx.lineTo(x+34,y+20);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#201f28';ctx.fillRect(x+11,y+14,21,7);ctx.fillStyle='#f4f1e1';ctx.fillRect(x+15,y+15,4,4);ctx.fillRect(x+25,y+15,4,4);
+      ctx.fillStyle='#ffcf59';ctx.fillRect(x+10,y+31,21,3);
+      if(player.attack>0){
+        ctx.strokeStyle='#c63b54';ctx.lineWidth=5;
+        ctx.beginPath();
+        if(player.face>0){ctx.moveTo(x+27,y+35);ctx.lineTo(x+38,y+27);ctx.stroke();ctx.beginPath();ctx.moveTo(x+39,y+27);ctx.lineTo(x+72,y+12);ctx.stroke()}
+        else{ctx.moveTo(x+11,y+35);ctx.lineTo(x,y+27);ctx.stroke();ctx.beginPath();ctx.moveTo(x-1,y+27);ctx.lineTo(x-34,y+12);ctx.stroke()}
+        ctx.strokeStyle='#f5f8fe';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(player.face>0?x+39:x-1,player.face>0?y+27:y+27);ctx.lineTo(player.face>0?x+72:x-34,player.face>0?y+12:y+12);ctx.stroke();
+      }
+    }
+    function drawCoin(c){
+      if(c.got)return;
+      let x=c.x-camera,y=c.y+Math.round(Math.sin(performance.now()/200+c.x)*4);
+      let width=Math.max(6,Math.floor(13*Math.abs(Math.sin(performance.now()/250+c.x))));
+      ctx.fillStyle='#ffc335';ctx.beginPath();ctx.ellipse(x,y, width,10,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#ffeb89';ctx.beginPath();ctx.ellipse(x-Math.floor(width/3),y-7,Math.max(4,width*2/3),7,0,0,Math.PI*2);ctx.fill();
+    }
+    function drawEnemy(e){
+      if(!e.alive)return;
+      let x=Math.floor(e.x-camera),y=GROUND-e.h;
+      ctx.fillStyle='#705092';ctx.beginPath();ctx.ellipse(x+16,y+32,16,32,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#b18ec8';ctx.fillRect(x+5,y+3,22,10);
+      ctx.fillStyle='#f4f1e1';ctx.beginPath();ctx.arc(x+12,y+13,4,0,Math.PI*2);ctx.arc(x+26,y+13,4,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#19171c';ctx.beginPath();ctx.arc(x+13,y+14,2,0,Math.PI*2);ctx.arc(x+27,y+14,2,0,Math.PI*2);ctx.fill();
+    }
     function drawBoss(){
-      if(boss.hp<=0)return;let x=boss.x-camera,y=boss.y;ctx.fillStyle=boss.flash>0?'#ff5967':'#5d3a52';ctx.fillRect(x,y,boss.w,boss.h);
-      ctx.fillStyle='#17131f';ctx.fillRect(x+35,y-35,160,45);ctx.fillStyle='#d23a44';ctx.fillRect(x+55,y-20,120,8);
-      ctx.fillStyle='#ffcf59';ctx.fillRect(x+55,y-20,120*(boss.hp/boss.maxHp),8);
+      if(boss.hp<=0)return;
+      let x=Math.floor(boss.x-camera),y=boss.y;
+      ctx.fillStyle=boss.flash>0?'#ffdc82':'#6e3f75';ctx.beginPath();ctx.ellipse(x+115,y+46,115,46,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#3e304d';ctx.beginPath();ctx.moveTo(x+12,y+25);ctx.lineTo(x+18,y+7);ctx.lineTo(x+30,y+15);ctx.closePath();ctx.fill();
+      ctx.beginPath();ctx.moveTo(x+218,y+25);ctx.lineTo(x+212,y+7);ctx.lineTo(x+200,y+15);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#ff5954';ctx.beginPath();ctx.arc(x+27,y+37,5,0,Math.PI*2);ctx.arc(x+203,y+37,5,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#241f2c';ctx.fillRect(x+65,y-24,100,10);
+      ctx.fillStyle='#ff5954';ctx.fillRect(x+65,y-24,100*(boss.hp/boss.maxHp),10);
+      text(bossNames[stage]||bossNames[0],x+115,y-37,15,'#f4f1e1','center');
     }
     function drawHud(){
       text('ŻYCIA '+lives,24,38,20);text('MONETY '+coinsCollected,24,68,18,'#ffcf59');
@@ -173,7 +216,7 @@
       text('PUNKTY '+score,viewW-24,38,18,'#f4f1e1','right');
     }
     function draw(){
-      ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,innerWidth,innerHeight);
+      ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=false;ctx.clearRect(0,0,innerWidth,innerHeight);
       ctx.fillStyle='#090b13';ctx.fillRect(0,0,innerWidth,innerHeight);
       ctx.translate(offsetX,offsetY);ctx.scale(scale,scale);
       if(mode==='menu'){
@@ -200,7 +243,8 @@
       }
       syncControls();
     }
-    gameAction.addEventListener('click',start);
+    gameAction.addEventListener('pointerdown',e=>{e.preventDefault();if(mode==='menu'||mode==='gameover'||mode==='victory')start()});
+    gameAction.addEventListener('click',()=>{if(mode==='menu'||mode==='gameover'||mode==='victory')start()});
     addEventListener('keydown',e=>{
       if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;if(e.key==='ArrowRight'||e.key==='d')keys.right=true;
       if(e.key==='ArrowUp'||e.key==='w'||e.key===' ')keys.jump=true;if(e.key==='x'||e.key==='Enter')keys.attack=true;
