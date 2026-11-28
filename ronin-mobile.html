@@ -50,6 +50,7 @@
     const ctx=buffer.getContext('2d');
     let scale=1,offsetX=0,offsetY=0,viewW=W,dpr=1,layoutW=innerWidth,layoutH=innerHeight;
     const keys={left:false,right:false,jump:false,attack:false};
+    let mouseAttackPointer=null;
     let mode='menu',stage=0,lives=3,coinsCollected=0,score=0,message='',messageTime=0;
     const stageNames=['MGLISTY LAS','KAMIENNE WZGÓRZA','NOCNA TWIERDZA'];
     const bossNames=['STRAŻNIK MCHU','GŁAZOWY OLBRZYM','WŁADCA CIENI'];
@@ -57,10 +58,12 @@
     const rnd=(a,b)=>a+Math.random()*(b-a);
     function resize(){
       dpr=Math.min(window.devicePixelRatio||1,2);
-      layoutW=Math.max(innerWidth,innerHeight);layoutH=Math.min(innerWidth,innerHeight);
+      const vw=window.visualViewport?.width||innerWidth;
+      const vh=window.visualViewport?.height||innerHeight;
+      layoutW=Math.max(vw,vh);layoutH=Math.min(vw,vh);
       canvas.width=layoutW*dpr;canvas.height=layoutH*dpr;
       display.setTransform(dpr,0,0,dpr,0,0);
-      scale=Math.min(layoutW/W,layoutH/H);
+      scale=Math.max(layoutW/W,layoutH/H);
       offsetX=(layoutW-W*scale)/2;offsetY=(layoutH-H*scale)/2;
       viewW=W;
       positionGameAction();
@@ -292,12 +295,20 @@
       display.drawImage(buffer,offsetX,offsetY,W*scale,H*scale);
       syncControls();
     }
-    gameAction.addEventListener('pointerdown',e=>{e.preventDefault();if(mode==='menu'||mode==='gameover'||mode==='victory')start()});
+    const activateGameAction=e=>{
+      e.preventDefault();
+      if(mode==='menu'||mode==='gameover'||mode==='victory')start();
+    };
+    gameAction.addEventListener('pointerdown',activateGameAction);
+    gameAction.addEventListener('click',activateGameAction);
     canvas.addEventListener('pointerdown',e=>{
-      if(mode!=='playing'||e.button!==0)return;
-      e.preventDefault();canvas.setPointerCapture(e.pointerId);keys.attack=true;
+      if(mode!=='playing'||e.pointerType!=='mouse'||e.button!==0)return;
+      e.preventDefault();mouseAttackPointer=e.pointerId;canvas.setPointerCapture(e.pointerId);keys.attack=true;
     });
-    const releaseMouseAttack=()=>{keys.attack=false};
+    const releaseMouseAttack=e=>{
+      if(e.pointerId!==mouseAttackPointer)return;
+      mouseAttackPointer=null;keys.attack=false;
+    };
     canvas.addEventListener('pointerup',releaseMouseAttack);
     canvas.addEventListener('pointercancel',releaseMouseAttack);
     canvas.addEventListener('lostpointercapture',releaseMouseAttack);
